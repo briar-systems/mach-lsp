@@ -69,7 +69,7 @@ version = "^10.3.0"
 
 [dep.mach]
 git = "https://github.com/briar-systems/mach"
-ref = "tag/v7.4.0"
+ref = "tag/v7.5.0"
 
 [dep.toml]
 git = "https://github.com/briar-systems/mach-toml"
