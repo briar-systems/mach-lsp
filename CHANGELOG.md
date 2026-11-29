@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-11-29
+
+`mls` links the `mach` 7.4.0 front end and `std` 10.3.0, where 3.0.0 linked
+`mach` 7.0.0 and `std` 10.0.0. Same asset set, CLI and options as 3.0.0.
+
+The linked `mach` moves from v7.0.0 to v7.4.0, so this `mls` refuses a project
+whose `[project].mach` range excludes mach 7.4.0. RELEASES.json names the
+`mach` each `mls` links, so an installer that reads it still finds 3.0.0 for
+mach 7.0.0.
+
+### Added
+- A diagnostic's message carries the failure's `note` and `help` lines, as when
+  a dependency's manifest is refused and the note says which dependency chain
+  reached it (#415).
+
+### Changed
+- The server reads source and manifests as `mach` 7.4.0 with `std` 10.3.0 does.
+  Projects it refused to load now load: a profile stating `checks`, a framework
+  link entry with `dir`, and any project stating `mach = "^7.3"` or later or
+  depending on `std` 10.3.0, each of which showed "cross-module features
+  disabled" before (#415).
+- Three errors the server reported that the compiler does not are gone: `$each`
+  over a `^` array, `$cases` of a `^` type, and a constant-time pack function
+  forwarding its pack (#415).
+- It reports `mach` 7.4's diagnostics, including those 7.1 through 7.4 added (#415).
+- Building the server from source needs `mach` 7.3 or later. `[project].mach`
+  is `^7.3`, the range `std` 10.3.0 states, and CI and the release builds
+  install `mach` v7.4.0 (#415).
+
+### Fixed
+- A tag's name is classified as a type in semantic tokens, the document outline
+  and completion, where it was a variable (#415).
+
 ## [3.0.0] - 2026-11-23
 
 `mls` links the `mach` 7.0.0 front end and `std` 10.0.0, and adds a prebuilt
