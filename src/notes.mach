@@ -33,6 +33,7 @@ use mach.base.diagnostic.annotation;
 use dkind: mach.base.diagnostic.kind;
 use ferr:  mach.base.fail;
 use src:   mach.base.source;
+use mach.editor;
 
 use mls.json;
 use mls.positions;
@@ -109,14 +110,35 @@ pub fun file_start() positions.LspRange {
     ret positions.LspRange{start_line: 0, start_char: 0, end_line: 0, end_char: 0};
 }
 
-# the diagnostics `store` holds against no file, shown on the root's manifest
-pub fun capture(alloc: *Allocator, store: *diag.DiagnosticStore, manifest: str) Notes {
-    var n: Notes = empty();
-    var i: usize = 0;
+# what a snapshot says about the project rather than one of its modules: each
+# diagnostic held against no file, on the root's manifest, and in a loaded
+# project each one placed in a file no loaded module reads, such as a manifest,
+# where it points. a module's own go out with its document
+# ---
+# snap:     the snapshot whose diagnostics are read
+# sources:  the source map its diagnostics' places index
+# manifest: the uri of the root's manifest
+pub fun capture(alloc: *Allocator, snap: *editor.ProjectSnapshot, sources: *src.SourceMap, manifest: str) Notes {
+    var n:     Notes                 = empty();
+    val store: *diag.DiagnosticStore = snap.diagnostics;
+    var i:     usize                 = 0;
     for (store != nil && i < store.items.len) {
         val d: *diag.Diagnostic = ?store.items.data[i];
-        if (src.file_is_nil(d.loc.file)) { add(alloc, ?n, lsp_severity(d), d.kind, d.message, manifest, file_start()); }
         i = i + 1;
+        if (src.file_is_nil(d.loc.file)) {
+            add(alloc, ?n, lsp_severity(d), d.kind, d.message, manifest, file_start());
+            cnt;
+        }
+        if (!snap.loaded) { cnt; }
+        val opt_file: opt[*src.SourceFile] = src.get(sources, d.loc.file);
+        if (sel opt_file.none) { cnt; }
+        val file: *src.SourceFile = opt_file.some;
+        if (!file.present) { cnt; }
+        val opt_module: opt[u32] = editor.project_module_by_path(snap, file.path);
+        if (sel opt_module.some) { cnt; }
+        val at: str = uris.of_path(alloc, file.path);
+        add(alloc, ?n, lsp_severity(d), d.kind, d.message, at, positions.range_of(file, d.loc.span));
+        if (at != nil) { strutil.str_free(alloc, at); }
     }
     ret n;
 }
@@ -285,7 +307,7 @@ fun publish_file(alloc: *Allocator, uri: str, n: *Notes) {
     json.buf_dnit(?b);
 }
 
-test capture_keeps_only_the_diagnostics_with_no_file_in_order_with_their_kind {
+test capture_keeps_only_the_diagnostics_with_no_file_when_nothing_loaded {
     var pa: Allocator;
     page.make(?pa);
     var store: diag.DiagnosticStore = diag.store_init(?pa);
@@ -295,10 +317,12 @@ test capture_keeps_only_the_diagnostics_with_no_file_in_order_with_their_kind {
     diag.record(?store, dkind.DECL_DEPRECATED, src.FILE_NIL, span, "no range");
     diag.record(?store, dkind.IMPORT_UNUSED, src.file_id(3), span, "in a file");
     diag.record(?store, dkind.MANIFEST_INVALID_VALUE, src.FILE_NIL, span, "refused");
-    var n:    Notes = capture(?pa, ?store, "file:///w/mach.toml");
-    var same: Notes = capture(?pa, ?store, "file:///w/mach.toml");
-    var none: Notes = empty();
-    var fail: bool  = false;
+    # a snapshot that loaded no project places nothing in a file
+    var snap: editor.ProjectSnapshot = editor.ProjectSnapshot{diagnostics: ?store};
+    var n:    Notes                  = capture(?pa, ?snap, nil, "file:///w/mach.toml");
+    var same: Notes                  = capture(?pa, ?snap, nil, "file:///w/mach.toml");
+    var none: Notes                  = empty();
+    var fail: bool                   = false;
     if (n.len != 2)                                      { fail = true; }
     or (n.items[0].severity != LSP_WARNING)              { fail = true; }
     or (!str_equals(n.items[0].text, "no range"))        { fail = true; }
