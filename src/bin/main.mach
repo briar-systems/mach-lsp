@@ -41,7 +41,7 @@ fun main(argc: i64, argv: **u8) i64 {
     # front-end fault in the worker is a child exit it survives and can explain
     # rather than a closed pipe the editor has to guess about.
     if (!is_worker(argc, argv)) {
-        ret supervisor.run(?alloc, self_path(argc, argv));
+        ret supervisor.run(?alloc);
     }
 
     var srv: server.Server;
@@ -80,10 +80,4 @@ fun print_version() i64 {
 
 fun put(s: str) bool {
     ret os.write(os.stdout(), s::*u8, str_len(s)) >= 0;
-}
-
-# this executable's path, for re-spawning the worker
-fun self_path(argc: i64, argv: **u8) str {
-    if (argc > 0 && argv[0] != nil) { ret argv[0]::str; }
-    ret "mls";
 }

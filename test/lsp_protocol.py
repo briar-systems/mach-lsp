@@ -1635,6 +1635,32 @@ def run_version(server: Path, timeout: float) -> None:
                 session.abort()
 
 
+def run_path_launch(server: Path, timeout: float) -> None:
+    """The server answers when it is started through PATH by its bare name.
+
+    The supervisor re-spawns its own image as the worker. argv[0] is then only
+    `mls`, and a spawn does no PATH search, so the worker must be found from
+    the running image rather than from the name it was started under (#420).
+    """
+    with tempfile.TemporaryDirectory(prefix="mls-path-") as directory:
+        bin_dir = Path(directory) / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "mls").symlink_to(server)
+        path = os.pathsep.join([str(bin_dir), os.environ.get("PATH", "")])
+        # the cwd holds no `mls`, so only PATH can resolve the name
+        session = LspSession(Path("mls"), Path(directory), timeout, env_extra={"PATH": path})
+        finished = False
+        try:
+            result = session.request("initialize", {"capabilities": {}}).get("result")
+            require(isinstance(result, dict) and isinstance(result.get("capabilities"), dict),
+                    f"initialize through PATH returned {result!r}")
+            session.finish()
+            finished = True
+        finally:
+            if not finished:
+                session.abort()
+
+
 def run_position_encoding(server: Path, timeout: float) -> None:
     """The server negotiates `positionEncoding` and honours it at the boundary.
 
@@ -1857,6 +1883,71 @@ def run_manifest_notes(server: Path, timeout: float) -> None:
             notes_for(session, uri, cleared, "the refusal cleared once the root loaded")
             symbols = session.request("textDocument/documentSymbol", {"textDocument": {"uri": main.as_uri()}})
             require(symbols.get("result"), f"the fixed root does not answer: {symbols!r}")
+            session.finish()
+            finished = True
+        finally:
+            if not finished:
+                session.abort()
+
+
+def run_unreadable_entry(server: Path, timeout: float) -> None:
+    """An artifact whose entry cannot be read leaves the rest of the project served (#419).
+
+    The load reports the artifact once, at its `entry` key in mach.toml, and
+    every other artifact is analyzed: definition still crosses modules. Before,
+    the whole project was refused and cross-module features were switched off.
+    Creating the file and announcing it clears the complaint.
+    """
+    with tempfile.TemporaryDirectory(prefix="mls-entry-") as directory:
+        main, definition, text = write_project(Path(directory).resolve(), "entries", 3)
+        root = Path(directory).resolve() / "entries"
+        manifest = root / "mach.toml"
+        missing = root / "src" / "extra.mach"
+        base = manifest.read_text(encoding="utf-8")
+        require("[artifact.app]\n" in base, "write_project's manifest changed shape")
+        manifest.write_text(base.replace("[artifact.app]\n", "[artifact.app]\ndefault = true\n", 1)
+                            + '\n[artifact.extra]\nkind = "bin"\nentry = "extra.mach"\nout = "bin/extra"\n'
+                              'targets = ["*"]\nlink = []\nneed = []\n', encoding="utf-8")
+        entry_line = manifest.read_text(encoding="utf-8").splitlines().index('entry = "extra.mach"')
+
+        def notes(want: Callable[[list[dict[str, Any]]], bool], what: str) -> list[dict[str, Any]]:
+            message = session.wait_for(
+                lambda item: (item.get("method") == "textDocument/publishDiagnostics"
+                              and uri_file(item.get("params", {}).get("uri", "")) == uri_file(manifest.as_uri())
+                              and want(item["params"].get("diagnostics", []))),
+                what)
+            return message["params"]["diagnostics"]
+
+        session = LspSession(server, root, timeout)
+        finished = False
+        try:
+            session.request("initialize", {"rootUri": root.as_uri(), "capabilities": {}})
+            session.notify("initialized", {})
+            session.notify("textDocument/didOpen", {"textDocument": {
+                "uri": main.as_uri(), "languageId": "mach", "version": 1, "text": text}})
+            found = notes(lambda d: len(d) == 1, "the unreadable entry on mach.toml")
+            require(found[0].get("severity") == 1 and found[0].get("code") == "source.load"
+                    and "[artifact.extra] cannot be loaded" in found[0].get("message", ""),
+                    f"the unreadable entry is not reported as such: {found!r}")
+            require(found[0]["range"]["start"]["line"] == entry_line,
+                    f"the complaint is not at the entry key on line {entry_line}: {found!r}")
+
+            line = text.splitlines().index(next(l for l in text.splitlines() if "take[i32](b)" in l))
+            at = {"textDocument": {"uri": main.as_uri()},
+                  "position": {"line": line, "character": text.splitlines()[line].index("take") + 1}}
+            target = session.request("textDocument/definition", at).get("result")
+            if isinstance(target, list):
+                target = target[0] if target else None
+            require(isinstance(target, dict) and uri_file(target.get("uri", "")) == uri_file(definition.as_uri()),
+                    f"definition does not cross modules beside an unreadable entry: {target!r}")
+            require(not any(item.get("method") == "window/showMessage" for item in session.pending),
+                    "the project was refused beside an unreadable entry")
+
+            missing.write_text("pub fun extra() i32 { ret 1; }\n", encoding="utf-8")
+            session.notify("workspace/didChangeWatchedFiles",
+                           {"changes": [{"uri": missing.as_uri(), "type": 1}]})
+            session.request("textDocument/hover", at)
+            notes(lambda d: d == [], "the complaint cleared once the entry exists")
             session.finish()
             finished = True
         finally:
@@ -6866,8 +6957,10 @@ def main() -> int:
     try:
         exit_code, message_count = run_smoke(server, args.timeout)
         run_version(server, args.timeout)
+        run_path_launch(server, args.timeout)
         run_settings(server, args.timeout)
         run_manifest_notes(server, args.timeout)
+        run_unreadable_entry(server, args.timeout)
         run_embed_required_artifact(server, args.timeout)
         run_position_encoding(server, args.timeout)
         run_option_deadline(server, args.timeout)
