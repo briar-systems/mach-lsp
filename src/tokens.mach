@@ -559,6 +559,7 @@ fun symbol_token_type(an: analysis.Analyzed, sid: rslv.SymbolId) i64 {
     if (sym.kind == rslv.SYM_FUN)     { ret T_FUNCTION; }
     if (sym.kind == rslv.SYM_REC)     { ret T_TYPE; }
     if (sym.kind == rslv.SYM_UNI)     { ret T_TYPE; }
+    if (sym.kind == rslv.SYM_TAG)     { ret T_TYPE; }
     if (sym.kind == rslv.SYM_DEF)     { ret T_TYPE; }
     if (sym.kind == rslv.SYM_PRIM)    { ret T_TYPE; }
     if (sym.kind == rslv.SYM_VECTOR)  { ret T_TYPE; }
@@ -574,6 +575,7 @@ fun decl_token_type(kind: decl.DeclKind) i64 {
     if (kind == decl.DECL_KIND_TEST) { ret T_FUNCTION; }
     if (kind == decl.DECL_KIND_REC)  { ret T_TYPE; }
     if (kind == decl.DECL_KIND_UNI)  { ret T_TYPE; }
+    if (kind == decl.DECL_KIND_TAG)  { ret T_TYPE; }
     if (kind == decl.DECL_KIND_DEF)  { ret T_TYPE; }
     ret T_VARIABLE;
 }
