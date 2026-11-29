@@ -1635,6 +1635,32 @@ def run_version(server: Path, timeout: float) -> None:
                 session.abort()
 
 
+def run_path_launch(server: Path, timeout: float) -> None:
+    """The server answers when it is started through PATH by its bare name.
+
+    The supervisor re-spawns its own image as the worker. argv[0] is then only
+    `mls`, and a spawn does no PATH search, so the worker must be found from
+    the running image rather than from the name it was started under (#420).
+    """
+    with tempfile.TemporaryDirectory(prefix="mls-path-") as directory:
+        bin_dir = Path(directory) / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "mls").symlink_to(server)
+        path = os.pathsep.join([str(bin_dir), os.environ.get("PATH", "")])
+        # the cwd holds no `mls`, so only PATH can resolve the name
+        session = LspSession(Path("mls"), Path(directory), timeout, env_extra={"PATH": path})
+        finished = False
+        try:
+            result = session.request("initialize", {"capabilities": {}}).get("result")
+            require(isinstance(result, dict) and isinstance(result.get("capabilities"), dict),
+                    f"initialize through PATH returned {result!r}")
+            session.finish()
+            finished = True
+        finally:
+            if not finished:
+                session.abort()
+
+
 def run_position_encoding(server: Path, timeout: float) -> None:
     """The server negotiates `positionEncoding` and honours it at the boundary.
 
@@ -6866,6 +6892,7 @@ def main() -> int:
     try:
         exit_code, message_count = run_smoke(server, args.timeout)
         run_version(server, args.timeout)
+        run_path_launch(server, args.timeout)
         run_settings(server, args.timeout)
         run_manifest_notes(server, args.timeout)
         run_embed_required_artifact(server, args.timeout)
