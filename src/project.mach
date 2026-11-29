@@ -1028,7 +1028,7 @@ fun analyze_into(in: *BuildInput, o: *BuildOutput) {
     }
 
     var snap: editor.ProjectSnapshot = res_opened.ok;
-    o.manifest_notes = notes.capture(alloc, snap.diagnostics, manifest);
+    o.manifest_notes = notes.capture(alloc, ?snap, sn.sources, manifest);
     if (!snap.loaded) {
         o.message = dup_str(alloc, snapshot_message(?snap));
         if (sel snap.failure.some) {
@@ -1341,6 +1341,11 @@ fun snapshot_mod_paths(alloc: *Allocator, sn: *sess.Session, in: *BuildInput, sn
             ret res[bool, str].err{fail.describe(res_project_module_file.err)};
         }
         files[i] = res_project_module_file.ok;
+        # a module the load reached but could not read has no source, and nothing addresses it
+        if (src.file_is_nil(files[i])) {
+            i = i + 1;
+            cnt;
+        }
         val opt_sources_entry: opt[*src.SourceFile] = src.get(sn.sources, res_project_module_file.ok);
         if (sel opt_sources_entry.none) {
             free_path_snapshot(alloc, paths, ids, files, fingerprints, n, i);
