@@ -3,7 +3,7 @@ id = "mls"
 version = "3.0.0"
 src = "src"
 work = "out/{target.name}/{profile.name}"
-mach = "^7"
+mach = "^7.3"
 
 [target.linux-x86_64]
 arch = "x86_64"
@@ -65,11 +65,11 @@ need = []
 
 [dep.std]
 git = "https://github.com/briar-systems/mach-std"
-version = "^10.0.0"
+version = "^10.3.0"
 
 [dep.mach]
 git = "https://github.com/briar-systems/mach"
-ref = "tag/v7.0.0"
+ref = "tag/v7.4.0"
 
 [dep.toml]
 git = "https://github.com/briar-systems/mach-toml"

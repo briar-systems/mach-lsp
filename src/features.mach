@@ -712,6 +712,7 @@ pub fun kind_label(kind: rslv.SymKind) str {
     if (kind == rslv.SYM_FUN)      { ret "fun"; }
     if (kind == rslv.SYM_REC)      { ret "rec"; }
     if (kind == rslv.SYM_UNI)      { ret "uni"; }
+    if (kind == rslv.SYM_TAG)      { ret "tag"; }
     if (kind == rslv.SYM_DEF)      { ret "def"; }
     if (kind == rslv.SYM_VAL)      { ret "val"; }
     if (kind == rslv.SYM_VAR)      { ret "var"; }
@@ -735,6 +736,7 @@ pub fun lsp_symbol_kind(kind: rslv.SymKind) i64 {
     if (kind == rslv.SYM_FUN)     { ret 12; }
     if (kind == rslv.SYM_REC)     { ret 23; }
     if (kind == rslv.SYM_UNI)     { ret 10; }
+    if (kind == rslv.SYM_TAG)     { ret 10; }
     if (kind == rslv.SYM_DEF)     { ret 26; }
     if (kind == rslv.SYM_VAL)     { ret 14; }
     if (kind == rslv.SYM_VAR)     { ret 13; }
@@ -754,6 +756,7 @@ pub fun lsp_completion_kind(kind: rslv.SymKind) i64 {
     if (kind == rslv.SYM_FUN)      { ret 3; }
     if (kind == rslv.SYM_REC)      { ret 22; }
     if (kind == rslv.SYM_UNI)      { ret 13; }
+    if (kind == rslv.SYM_TAG)      { ret 13; }
     if (kind == rslv.SYM_DEF)      { ret 25; }
     if (kind == rslv.SYM_VAL)      { ret 21; }
     if (kind == rslv.SYM_VAR)      { ret 6; }
