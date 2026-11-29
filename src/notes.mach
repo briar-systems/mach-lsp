@@ -24,10 +24,12 @@ use std.allocator;
 use std.allocator.Allocator;
 use std.allocator.allocate;
 use std.allocator.deallocate;
+use std.collections.vector.Vector;
 
 use strutil: std.text.string;
 
-use diag:  mach.base.diagnostic;
+use diag: mach.base.diagnostic;
+use mach.base.diagnostic.annotation;
 use dkind: mach.base.diagnostic.kind;
 use ferr:  mach.base.fail;
 use src:   mach.base.source;
@@ -119,15 +121,22 @@ pub fun capture(alloc: *Allocator, store: *diag.DiagnosticStore, manifest: str) 
     ret n;
 }
 
-# one error: the reason a load was refused, with the failure's code, at the place
-# the failure points when it points at one and on the root's manifest otherwise
+# one error: the reason a load was refused, with the failure's code and notes, at
+# the place the failure points when it points at one and on the root's manifest
+# otherwise
 # ---
-# f:        the failure, read only for its kind and place
+# f:        the failure, read only for its kind, place and notes
 # sources:  the source map the failure's place indexes
 # text:     the reason
 # manifest: the uri of the root's manifest
 pub fun refusal(alloc: *Allocator, f: ferr.Fail, sources: *src.SourceMap, text: str, manifest: str) Notes {
-    var n:            Notes              = empty();
+    var n: Notes    = empty();
+    var m: json.Buf = json.buf_init(alloc);
+    fin { json.buf_dnit(?m); }
+    json.buf_push(?m, text);
+    push_children(?m, ferr.notes_of(f));
+    var said: str = json.buf_str(?m);
+    if (said == nil) { said = text; }
     val k:            dkind.Kind         = ferr.kind_of(f);
     val opt_place_of: opt[src.Location]  = ferr.place_of(f);
     var range:        positions.LspRange = file_start();
@@ -142,12 +151,34 @@ pub fun refusal(alloc: *Allocator, f: ferr.Fail, sources: *src.SourceMap, text: 
         }
     }
     if (at == nil) {
-        add(alloc, ?n, LSP_ERROR, k, text, manifest, file_start());
+        add(alloc, ?n, LSP_ERROR, k, said, manifest, file_start());
         ret n;
     }
-    add(alloc, ?n, LSP_ERROR, k, text, at, range);
+    add(alloc, ?n, LSP_ERROR, k, said, at, range);
     strutil.str_free(alloc, at);
     ret n;
+}
+
+# append a `note` or `help` line for each child of a diagnostic or failure, in
+# its order, as the terminal shows them under the message
+pub fun push_children(m: *json.Buf, children: Vector[annotation.Child]) {
+    var c: usize = 0;
+    for (c < children.len) {
+        val child: *annotation.Child = ?children.data[c];
+        if (child.text != nil) {
+            if (child.kind == annotation.CHILD_HELP) { push_tagged(m, "help", child.text); }
+            or                                       { push_tagged(m, "note", child.text); }
+        }
+        c = c + 1;
+    }
+}
+
+# one trailing line: the tag, a space, the text
+pub fun push_tagged(m: *json.Buf, tag: str, text: str) {
+    json.buf_push_byte(m, '\n');
+    json.buf_push(m, tag);
+    json.buf_push_byte(m, ' ');
+    json.buf_push(m, text);
 }
 
 fun add(alloc: *Allocator, n: *Notes, severity: i64, kind: dkind.Kind, text: str, uri: str, range: positions.LspRange) {

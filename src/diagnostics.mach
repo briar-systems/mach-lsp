@@ -192,7 +192,13 @@ fun push_refusal(b: *json.Buf, at: *Locator, result: *editor.AnalysisResult, own
         json.buf_push_i64(b, notes.LSP_ERROR);
         notes.push_kind(b, ferr.kind_of(f));
         json.buf_push(b, ",\"source\":\"mach\",\"message\":");
-        json.buf_push_quoted(b, result.message);
+        var m: json.Buf = json.buf_init(alloc);
+        json.buf_push(?m, result.message);
+        notes.push_children(?m, ferr.notes_of(f));
+        val said: str = json.buf_str(?m);
+        if (said != nil) { json.buf_push_quoted(b, said); }
+        or               { json.buf_push_quoted(b, result.message); }
+        json.buf_dnit(?m);
         val opt_place_of: opt[src.Location] = ferr.place_of(f);
         if (sel opt_place_of.some) {
             if (push_related_entry(b, at, opt_place_of.some, result.message, alloc, 0) > 0) { json.buf_push_byte(b, ']'); }
@@ -343,30 +349,14 @@ fun push_message(b: *json.Buf, at: *Locator, d: *diag.Diagnostic) {
     for (r < d.related.len) {
         val rel: *annotation.Related = ?d.related.data[r];
         var rng: positions.LspRange;
-        if (rel.label != nil && !located(text_for(at, rel.loc.file), rel.loc.span, ?rng)) { push_tagged(?m, "note", rel.label); }
+        if (rel.label != nil && !located(text_for(at, rel.loc.file), rel.loc.span, ?rng)) { notes.push_tagged(?m, "note", rel.label); }
         r = r + 1;
     }
-    var c: usize = 0;
-    for (c < d.children.len) {
-        val child: *annotation.Child = ?d.children.data[c];
-        if (child.text != nil) {
-            if (child.kind == annotation.CHILD_HELP) { push_tagged(?m, "help", child.text); }
-            or                                       { push_tagged(?m, "note", child.text); }
-        }
-        c = c + 1;
-    }
+    notes.push_children(?m, d.children);
     val text: str = json.buf_str(?m);
     if (text != nil) { json.buf_push_quoted(b, text); }
     or               { json.buf_push_quoted(b, d.message); }
     json.buf_dnit(?m);
-}
-
-# one trailing line: the tag, a space, the text
-fun push_tagged(m: *json.Buf, tag: str, text: str) {
-    json.buf_push_byte(m, '\n');
-    json.buf_push(m, tag);
-    json.buf_push_byte(m, ' ');
-    json.buf_push(m, text);
 }
 
 # a secondary location's range in the client, false when it has no place there
