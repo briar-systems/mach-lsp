@@ -348,10 +348,10 @@ fun push_message(b: *json.Buf, at: *Locator, d: *diag.Diagnostic) {
     }
     var c: usize = 0;
     for (c < d.children.len) {
-        val child: *diag.Child = ?d.children.data[c];
+        val child: *annotation.Child = ?d.children.data[c];
         if (child.text != nil) {
-            if (child.kind == diag.CHILD_HELP) { push_tagged(?m, "help", child.text); }
-            or                                 { push_tagged(?m, "note", child.text); }
+            if (child.kind == annotation.CHILD_HELP) { push_tagged(?m, "help", child.text); }
+            or                                       { push_tagged(?m, "note", child.text); }
         }
         c = c + 1;
     }
@@ -426,7 +426,7 @@ fun stub_diag(message: str) diag.Diagnostic {
     d.loc.span.offset = 0;
     d.loc.span.len    = 1;
     d.message         = message;
-    d.children        = vector.init[diag.Child](nil);
+    d.children        = vector.init[annotation.Child](nil);
     d.related         = vector.init[annotation.Related](nil);
     d.fixes           = vector.init[annotation.Fix](nil);
     ret d;
