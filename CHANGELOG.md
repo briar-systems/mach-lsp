@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-11-29
+
+`mls` links the `mach` 7.5.0 front end, where 3.1.0 linked `mach` 7.4.0. `std`
+stays 10.3.0. Same asset set, CLI and options as 3.1.0.
+
+### Changed
+- The server reads source as `mach` 7.5.0 does, and reports its new refusals: a
+  `$` on a pack parameter (`pack.comptime`) and a modifier a declaration does
+  not take (`fwd.ext`, `use.ext`, `use.pub`, `test.ext`, `test.pub`,
+  `def.ext`, `rec.ext`, `uni.ext`, `tag.ext`). CI and the release builds
+  install `mach` v7.5.0 (#419).
+
+### Fixed
+- A project with one artifact whose `entry` file cannot be read, such as a
+  shader not yet written, keeps every cross-module feature. The artifact is
+  reported once, at its `entry` key in `mach.toml`, and the rest of the project
+  is analyzed. Before, the whole project was refused with "cross-module
+  features disabled", and with more than one target the message was "loaded
+  module source is unavailable", naming no file (#419).
+- A diagnostic a loaded project places in a file no module reads, such as its
+  `mach.toml`, is shown there. Before, only diagnostics with no file reached
+  the manifest (#419).
+- `mls` started through `PATH` by its bare name starts. The server re-spawned
+  its worker from its own command name with no `PATH` search, and exited with
+  status 127 and no output. It now spawns the file it runs from. On linux the
+  worker's process name reads `exe`, and its command line still reads
+  `mls --worker` (#420).
+
 ## [3.1.0] - 2026-11-29
 
 `mls` links the `mach` 7.4.0 front end and `std` 10.3.0, where 3.0.0 linked
