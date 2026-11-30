@@ -1,6 +1,6 @@
 [project]
 id = "mls"
-version = "3.1.0"
+version = "3.1.1"
 src = "src"
 work = "out/{target.name}/{profile.name}"
 mach = "^7.3"
@@ -69,7 +69,7 @@ version = "^10.3.0"
 
 [dep.mach]
 git = "https://github.com/briar-systems/mach"
-ref = "tag/v7.4.0"
+ref = "tag/v7.5.0"
 
 [dep.toml]
 git = "https://github.com/briar-systems/mach-toml"

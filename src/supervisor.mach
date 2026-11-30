@@ -52,12 +52,15 @@ use std.types.string.str_equals;
 use std.allocator.Allocator;
 
 use std.process.exec;
+use std.runtime.native;
+use std.runtime.native.Unit;
 use std.sync.atomic;
 use std.sync.mutex;
 use std.sync.thread;
 use std.system.os;
 
 use sj: json.value;
+use mls.image;
 use mls.json;
 use mls.mirror;
 use mls.pending;
@@ -137,13 +140,51 @@ rec Relay {
 # one relay per process; the pump thread is handed its address
 var RELAY: Relay;
 
+# how a worker is started: this executable's image, named as this process was
+# ---
+# image: the file this process runs from
+# flag:  WORKER_FLAG in native units
+# argv:  the worker's arguments, nil-terminated
+rec Launch {
+    image: image.Image;
+    flag:  os.NativePath;
+    argv:  [3]*Unit;
+}
+
+# fill a launch in its final storage, since its argv points into it
+fun launch_init(alloc: *Allocator, l: *Launch) bool {
+    if (!image.resolve(alloc, ?l.image)) { ret false; }
+    if (os.native_path(WORKER_FLAG, ?l.flag) < 0) {
+        image.dnit(alloc, ?l.image);
+        ret false;
+    }
+    # the worker answers to the name this process was started under, or to its
+    # image when it was given none
+    val args: native.Args = native.args();
+    l.argv[0] = l.image.path;
+    if (args.count > 0) { l.argv[0] = args.argv[0]; }
+    l.argv[1] = l.flag.units;
+    l.argv[2] = nil;
+    ret true;
+}
+
+fun launch_dnit(alloc: *Allocator, l: *Launch) {
+    os.native_path_dnit(?l.flag);
+    image.dnit(alloc, ?l.image);
+}
+
 # run as the client-facing supervisor, returning the process exit code
-#
-# `self` is this executable's path, re-spawned with `--worker`.
-pub fun run(alloc: *Allocator, self: str) i64 {
+pub fun run(alloc: *Allocator) i64 {
     # the worker records the protocol; this process would only record it a
     # second time, and two processes appending to one log overwrite each other
     trace.mute_frames();
+
+    var launch: Launch;
+    if (!launch_init(alloc, ?launch)) {
+        trace.log("supervisor: could not find this executable's image\n");
+        ret 1;
+    }
+    fin { launch_dnit(alloc, ?launch); }
 
     var to_worker:   usize = os.INVALID_HANDLE;
     var from_worker: usize = os.INVALID_HANDLE;
@@ -166,7 +207,7 @@ pub fun run(alloc: *Allocator, self: str) i64 {
     RELAY.deadline    = env_deadline(alloc);
     mirror.init(?RELAY.mir, alloc);
 
-    var pid: i64 = start_worker(self, ?to_worker, ?from_worker);
+    var pid: i64 = start_worker(?launch, ?to_worker, ?from_worker);
     if (pid < 0) {
         trace.log("supervisor: could not start the analysis worker\n");
         mirror.dnit(?RELAY.mir);
@@ -270,7 +311,7 @@ pub fun run(alloc: *Allocator, self: str) i64 {
         # the replacement, never both
         var owed: pending.Ledger = take_owed();
         atomic.store(?RELAY.need_replay, 1);
-        pid = start_worker(self, ?to_worker, ?from_worker);
+        pid = start_worker(?launch, ?to_worker, ?from_worker);
         if (pid >= 0) {
             RELAY.to_worker = to_worker;
             reading         = from_worker;
@@ -313,7 +354,7 @@ pub fun run(alloc: *Allocator, self: str) i64 {
 # `to` and `from` receive the ends this process keeps: the worker's input and
 # its output. The child's ends are closed here, because holding them past the
 # child's exit would keep the pipes open and turn a crash into a hang.
-fun start_worker(self: str, to: *usize, from: *usize) i64 {
+fun start_worker(launch: *Launch, to: *usize, from: *usize) i64 {
     var child_in:  usize = os.INVALID_HANDLE;
     var to_w:      usize = os.INVALID_HANDLE;
     var from_r:    usize = os.INVALID_HANDLE;
@@ -325,11 +366,6 @@ fun start_worker(self: str, to: *usize, from: *usize) i64 {
         ret -1;
     }
 
-    var argv: [3]*u8;
-    argv[0] = self::*u8;
-    argv[1] = WORKER_FLAG::*u8;
-    argv[2] = nil;
-
     # the worker inherits this process's environment. Handing it an empty list gives the
     # child an EMPTY environment, which silently drops everything a tool reads
     # from it - PATH, locale, MLS_TRACE - and leaves the difference invisible
@@ -338,8 +374,8 @@ fun start_worker(self: str, to: *usize, from: *usize) i64 {
     # the worker's stderr is inherited, which std spells INVALID_HANDLE. passing
     # stderr asks for dup3(2, 2), which aarch64 and riscv64 reject, and the child
     # then dies before exec
-    val pid: i64 = os.spawn_redirected(self::*u8, ?argv[0], os.Environment.inherit{},
-        child_in, child_out, os.INVALID_HANDLE);
+    val pid: i64 = os.spawn_redirected_native(launch.image.path, ?launch.argv[0],
+        os.NativeEnvironment.inherit{}, child_in, child_out, os.INVALID_HANDLE);
     os.close(child_in);
     os.close(child_out);
     if (pid < 0) {
