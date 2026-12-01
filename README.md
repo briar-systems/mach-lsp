@@ -298,7 +298,7 @@ the log will then contain fragments of whatever you have open.
 `dep/mach` (id `mach`) provides the `mach.*` compiler and retained frontend
 surfaces this server binds to, `dep/std` (id `std`) provides `std.*`, and
 `dep/toml` and `dep/json` provide TOML and JSON parsing. They are declared as
-git dependencies in `mach.toml` (`mach` at `tag/v7.5.0`, `std` at `^10.3.0`,
+git dependencies in `mach.toml` (`mach` at `tag/v7.7.0`, `std` at `^10.3.0`,
 and `toml` and `json` at `^0.1.0`), and fetched by `mach dep pull .`. The
 committed gitlinks under `dep/` are the pins, with no lockfile. `mach`'s own
 dependencies are pinned beside them as a flat closure (`dep/mink`, `dep/masc`,
@@ -306,7 +306,7 @@ dependencies are pinned beside them as a flat closure (`dep/mink`, `dep/masc`,
 one `mach`'s own pin names, because the server and the compiler it links share
 one `std`.
 
-The linked `mach` is v7.5.0, and `[project].mach` is `^7.3`, the range std
+The linked `mach` is v7.7.0, and `[project].mach` is `^7.3`, the range std
 10.3.0 states. An earlier compiler refuses the range: build it with 7.3 or
 later.
 
