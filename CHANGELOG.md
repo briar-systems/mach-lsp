@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-04
+
+`mls` links the `mach` 7.9.0 front end, where 3.2.0 linked `mach` 7.7.0. `std`
+stays 10.3.0. Same asset set, CLI and options as 3.2.0.
+
+The linked `mach` moves from v7.7.0 to v7.9.0, so this `mls` refuses a project
+whose `[project].mach` range excludes mach 7.9.0. RELEASES.json names the
+`mach` each `mls` links, so an installer that reads it still finds 3.2.0 for
+mach 7.7.0.
+
+### Changed
+- The server reads source and manifests as `mach` 7.9.0 does. A project whose
+  closure states `mach = "^7.8"` or later loads, where 3.2.0 refused it on
+  every open buffer with `mach.version_unaccepted` ("this is mach 7.7.0"). A
+  `[family.<name>]` table is read and each member analyzed as an artifact,
+  where 3.2.0 refused it with `manifest.unknown_key`. `[]T` run-time arrays and
+  their `array.runtime.*` refusals are known, and `[0]T` is an array of no
+  elements everywhere. mink and mirl move to what mach v7.9.0 pins (0.5.0,
+  0.9.0). CI and the release builds install `mach` v7.9.0 (#428).
+
 ## [3.2.0] - 2026-12-01
 
 `mls` links the `mach` 7.7.0 front end, where 3.1.1 linked `mach` 7.5.0. `std`
