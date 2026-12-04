@@ -1,5 +1,13 @@
 # mach-lsp
 
+> **This project is archived.** The language server is now part of the Mach
+> compiler: since mach 7.10 it is the command `mach lsp`, so the server an
+> editor starts is the compiler you build with. See the compiler's
+> [editor guide](https://github.com/briar-systems/mach/blob/main/doc/guide/editor.md).
+> `mls` 3.3.0 is the last release here. It reads projects of mach 7.9 and
+> earlier and receives no further updates. Report language server problems in
+> the [mach](https://github.com/briar-systems/mach/issues) repository.
+
 A language server for the [Mach](https://github.com/briar-systems/mach) programming
 language, built directly on Mach's retained compiler frontend and single-file
 editor APIs.
